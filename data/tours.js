@@ -102,7 +102,7 @@ const TOURS = [
     {at:'solaris', path:['southaven_gas','solaris'], text:'The turbines are rented. About 400 MW come from Solaris Energy of Houston, and xAI holds about two-thirds of its orderbook, per SemiAnalysis.'},
     {at:'hyperion_gas', path:['meta','hyperion','hyperion_gas'], text:'Meta went bigger. Its Hyperion campus in Louisiana is to be fed by 10 gas plants, ~7.5 GW in all, built by Entergy and paid for by Meta.'},
     {at:'onepwr', path:['anthropic','onepwr'], text:'Anthropic bought in directly: $3.4B for OnePWR’s 1.7 GW of gas generators, according to the FT.'},
-    {at:'caterpillar', path:['nscale_wv','monarch_gas','caterpillar'], text:'Caterpillar turns up twice. It took over OnePWR’s commitments, and its G3500 gas gensets are planned for Nscale’s Monarch campus in West Virginia, capacity reported for Anthropic.'}
+    {at:'caterpillar', path:['nscale_wv','monarch_gas','caterpillar'], text:'Caterpillar turns up twice. It holds the generator orders Anthropic took over from OnePWR, and its G3500 gas gensets are planned for Nscale’s Monarch campus in West Virginia, capacity reported for Anthropic.'}
   ],
   close:'Rented turbines, generators bought outright, power plants paid for by the lab itself: on this map, the quickest power for AI comes from gas.'
 }
