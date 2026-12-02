@@ -53,7 +53,7 @@ const TOURS = [
 },
 {
   id:'cowos', kicker:'Chokepoint', title:'The building every lab needs',
-  lede:'American or Chinese, open or closed, the {{labs}} labs on this map compete on almost everything. Follow their chips far enough and they converge on one place: TSMC’s advanced packaging lines in Taiwan.',
+  lede:'American, Chinese or European, open or closed, the {{labs}} labs on this map compete on almost everything. Follow their chips far enough and they converge on one place: TSMC’s advanced packaging lines in Taiwan.',
   stops:[
     {at:'tsmc_cowos', path:['tsmc_cowos'], text:'CoWoS is where a GPU die is bonded to its stacks of high-bandwidth memory. It sounds like a back-office step. In 2024–26 it was the tightest bottleneck in AI.'},
     {at:'nvidia', path:['openai','nvidia','tsmc_cowos'], text:'OpenAI’s route is the obvious one: a 10 GW letter of intent with Nvidia, whose chips are packaged here.'},
