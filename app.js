@@ -197,7 +197,7 @@ function renderHead(){
 }
 
 function renderHome(){
-  const us=['anthropic','openai','deepmind','xai','meta'], cn=['deepseek','qwen','moonshot','zhipu','bytedance','minimax'];
+  const us=['anthropic','openai','deepmind','xai','meta'], cn=['deepseek','qwen','moonshot','zhipu','bytedance','minimax'], eu=['mistral'];
   const lb = ids => '<div class="labs">'+ids.map(id=>'<button class="labbtn" data-go="'+id+'"><b>'+esc(byId[id].n)+'</b><span>'+esc(byId[id].p)+'</span><span class="deep">Deepest chain: '+(LONG[id].length-1)+' steps</span></button>').join('')+'</div>';
   const choke = NODES.filter(n=>n.k!=='lab').map(n=>[n,reach[n.id].size]).sort((a,b)=>b[1]-a[1]||a[0].n.localeCompare(b[0].n)).slice(0,8);
   body.innerHTML =
@@ -206,6 +206,7 @@ function renderHome(){
     '<div class="tourcta"><button class="tourbtn" data-tour="">▶ Start a tour</button><span>A short, sourced story from the map. A different one each time.</span></div>'+
     (WRITTEN.length ? '<div class="chips tourpick" aria-label="Choose a tour">'+WRITTEN.map(t=>'<button class="chip" data-tour="'+esc(t.id)+'">'+esc(fillT(t.title))+'</button>').join('')+'</div>' : '')+
     '<h2>United States & UK</h2>'+lb(us)+
+    '<h2>Europe</h2>'+lb(eu)+
     '<h2>China</h2>'+lb(cn)+
     '<h2>Chokepoints every lab runs through</h2>'+
     '<div class="rows">'+choke.map(([n,c])=>'<button class="row" data-go="'+n.id+'" style="--c:'+kindColor(n)+'"><span class="bar"></span><span class="rn">'+esc(n.n)+'</span><span class="conf" style="border:0;padding:0;font-weight:500;color:var(--muted)">'+c+' of '+LABS.length+'</span><span class="rp">'+esc(n.p)+' · '+labDots(n.id)+'</span></button>').join('')+'</div>'+
