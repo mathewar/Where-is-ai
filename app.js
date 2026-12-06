@@ -222,25 +222,42 @@ function aboutHTML(){
     '<h3 class="about-h3">How it’s made</h3>'+
     '<p>The data is maintained with help from an AI agent (Claude). Each week it searches news, filings and company announcements, proposes changes with sources, and looks for an independent second source for each one; I review every change before it goes live. The tours are written from the same data, and a script checks that every figure in a tour appears in the sources behind it. Pins marked approximate and power links inferred from proximity are estimates, not facts.</p>'+
     '<p>It will still get things wrong. Corrections with a source are the most useful feedback you can send.</p>'+
-    '<p>Stock listings are shown for reference, linking to Google Finance. They aren’t investment advice.</p>'+
+    '<p>Stock listings are shown for reference, linking to Google Finance. Where a company or site isn’t listed, the panel names its owner and, where one exists, a listed investor with a disclosed stake or a sector fund. These show related listings, not how closely a stock tracks the site, and aren’t investment advice.</p>'+
     '<p class="byline">Made by Arun at intuslabs · <a href="mailto:arun@intuslabs.com">arun@intuslabs.com</a></p>'+
     '<p><a class="fbbtn" href="'+esc(feedbackURL(null))+'" target="_blank" rel="noopener noreferrer">Send feedback</a><span class="fbnote">Opens a GitHub issue. Corrections with a source link are especially welcome.</span></p>'+
     '<p class="credits">Basemap from Natural Earth; power plants from WRI’s Global Power Plant Database; map by MapLibre.</p></section>';
 }
 
-const EXCH={NASDAQ:'Nasdaq',NYSE:'NYSE',HKG:'Hong Kong',TPE:'Taiwan',KRX:'Korea',TYO:'Tokyo',SHA:'Shanghai',AMS:'Amsterdam',CPH:'Copenhagen',LON:'London',OSL:'Oslo'};
-const REL={own:'',parent:'Owned by ',operator:'Operated by ',part:'Part-owned by '};
+const EXCH={NASDAQ:'Nasdaq',NYSE:'NYSE',NYSEARCA:'NYSE Arca',HKG:'Hong Kong',TPE:'Taiwan',KRX:'Korea',TYO:'Tokyo',SHA:'Shanghai',SHE:'Shenzhen',AMS:'Amsterdam',CPH:'Copenhagen',LON:'London',OSL:'Oslo',EPA:'Paris',ETR:'Xetra',ELI:'Lisbon',ADX:'Abu Dhabi',KLSE:'Kuala Lumpur',TSE:'Toronto'};
+const REL={own:'',parent:'Owned by ',operator:'Operated by ',part:'Part-owned by ',investor:'Stake held by '};
 const TK=(typeof TICKERS==='object'&&TICKERS)||{};
+const OWN=(typeof OWNERS==='object'&&OWNERS)||{}, EXP=(typeof EXPOSURE==='object'&&EXPOSURE)||{};
+const symLinks=l=>l.map(([s,x])=>
+  '<a class="tk-sym" href="https://www.google.com/finance/quote/'+encodeURIComponent(s)+':'+x+'" target="_blank" rel="noopener noreferrer" title="Look up '+esc(s)+' on Google Finance">'+esc(s)+' <span>'+esc(EXCH[x]||x)+'</span> ↗</a>').join('');
+const srcLink=(u,first)=>u?(first?'':' · ')+'<a href="'+esc(u)+'" target="_blank" rel="noopener noreferrer">source ↗</a>':'';
 function tickerHTML(id){
-  const t=TK[id]; if(!t) return '';
-  const who=(REL[t.rel]||'')+(t.rel==='own'?'':t.co);
-  if(t.st==='proposed'){
-    return '<div class="tick"><span class="tk-lbl">Stock</span><span class="tk-sym pending">'+esc(t.l[0][0])+'</span><span class="tk-x">'+esc(EXCH[t.l[0][1]]||t.l[0][1])+' · not yet trading</span>'+
-      (t.note?'<span class="tk-note">'+esc(t.note)+(t.src?' · <a href="'+esc(t.src)+'" target="_blank" rel="noopener noreferrer">source ↗</a>':'')+'</span>':'')+'</div>';
+  const t=TK[id];
+  if(t){
+    const who=(REL[t.rel]||'')+(t.rel==='own'?'':t.co);
+    if(t.st==='proposed'){
+      return '<div class="tick"><span class="tk-lbl">Stock</span><span class="tk-sym pending">'+esc(t.l[0][0])+'</span><span class="tk-x">'+esc(EXCH[t.l[0][1]]||t.l[0][1])+' · not yet trading</span>'+
+        (t.note?'<span class="tk-note">'+esc(t.note)+srcLink(t.src)+'</span>':'')+'</div>';
+    }
+    const extra=[who,t.note].filter(Boolean).join(' · ');
+    return '<div class="tick"><span class="tk-lbl">Stock</span>'+symLinks(t.l)+
+      (extra||t.src?'<span class="tk-note">'+esc(extra)+srcLink(t.src,!extra)+'</span>':'')+'</div>';
   }
-  return '<div class="tick"><span class="tk-lbl">Stock</span>'+t.l.map(([s,x])=>
-      '<a class="tk-sym" href="https://www.google.com/finance/quote/'+encodeURIComponent(s)+':'+x+'" target="_blank" rel="noopener noreferrer" title="Look up '+esc(s)+' on Google Finance">'+esc(s)+' <span>'+esc(EXCH[x]||x)+'</span> ↗</a>').join('')+
-    (who?'<span class="tk-note">'+esc(who)+'</span>':'')+'</div>';
+  // No listing of its own: say who owns it, then any indirect exposure.
+  const n=byId[id], o=OWN[id], ex=EXP[id]||[], f=(typeof fundFor==='function')?fundFor(n):null;
+  if(!o&&!ex.length&&!f) return '';
+  let h='<div class="tick ind"><span class="tk-lbl">Not listed</span>'+
+    (o?'<span class="tk-note">'+esc([o.co?'Owned by '+o.co:'',o.note].filter(Boolean).join(' · '))+srcLink(o.src)+'</span>':'');
+  ex.forEach(e=>{ h+='<div class="tk-row"><span class="tk-lbl">Indirect</span>'+symLinks(e.l)+
+    '<span class="tk-note">'+esc((REL[e.rel]||'')+e.co+(e.why?' · '+e.why:''))+srcLink(e.src)+'</span></div>'; });
+  if(f&&!ex.length&&FUNDS[f]){ const F=FUNDS[f];
+    h+='<div class="tk-row"><span class="tk-lbl">Sector fund</span>'+symLinks([[f,F.x]])+
+      '<span class="tk-note">'+esc(F.n+': holds '+F.what+', not this site')+'</span></div>'; }
+  return h+'</div>';
 }
 function feedbackURL(id){
   const n=id&&byId[id];
