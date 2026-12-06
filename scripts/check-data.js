@@ -15,6 +15,7 @@ for (const e of EDGES) {
   const [f, t, d, c, , s] = e;
   if (!byId[f] || !byId[t]) errs.push('edge with missing endpoint ' + f + ' → ' + t);
   if (!DIMS.has(d) || !['c', 'r', 'i'].includes(c)) errs.push('bad dimension/confidence on ' + f + ' → ' + t);
+  if (e.length > 6 && ![1, 2, 3].includes(e[6])) errs.push('importance must be 1, 2 or 3 on ' + f + ' → ' + t);
   if (!Array.isArray(s) || !s.length) errs.push('edge without source ' + f + ' → ' + t);
   else for (const id of s) if (!SRC[id]) errs.push('missing source ' + id + ' on ' + f + ' → ' + t);
   edge[f + '>' + t] = e; (out[f] = out[f] || []).push(t);

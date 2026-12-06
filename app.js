@@ -20,7 +20,9 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':
 const byId = {}; NODES.forEach(n => byId[n.id] = n);
 const OUT = {}, IN = {};
 NODES.forEach(n => { OUT[n.id] = []; IN[n.id] = []; });
-EDGES.forEach(([f,t,d,c,note,src]) => { const e={f,t,d,c,note,src:src||[]}; OUT[f].push(e); IN[t].push(e); });
+EDGES.forEach(([f,t,d,c,note,src,w]) => { const e={f,t,d,c,note,src:src||[],w:w||0}; OUT[f].push(e); IN[t].push(e); });
+const IMP={1:'Core',2:'Significant',3:'Minor'};
+const impTag=e=>e.w?'<span class="imp w'+e.w+'" title="Importance to '+esc(byId[e.f].n)+'">'+IMP[e.w]+'</span>':'';
 // longest chain from each node (graph is a DAG apart from rare loops, guarded by the stack)
 const LONG = {};
 function longest(x, stack){
@@ -212,6 +214,8 @@ function renderHome(){
     '<div class="rows">'+choke.map(([n,c])=>'<button class="row" data-go="'+n.id+'" style="--c:'+kindColor(n)+'"><span class="bar"></span><span class="rn">'+esc(n.n)+'</span><span class="conf" style="border:0;padding:0;font-weight:500;color:var(--muted)">'+c+' of '+LABS.length+'</span><span class="rp">'+esc(n.p)+' · '+labDots(n.id)+'</span></button>').join('')+'</div>'+
     '<div class="fine"><h2 style="margin-top:4px">How to read the links</h2>'+
     '<div class="legend-conf"><span class="conf c">Confirmed</span><span class="conf r">Reported</span><span class="conf i">Inferred</span></div>'+
+    '<div class="legend-conf" style="margin-top:8px"><span class="imp w1">Core</span><span class="imp w2">Significant</span><span class="imp w3">Minor</span></div>'+
+    '<p style="margin-top:10px">Importance is how much a link matters to the buyer: core is a main or anchor supplier, significant is a real share but not the main one, minor is small, past or peripheral. It is an editorial judgment from the cited scale and terms, drawn as line thickness on the map. Proximity power links aren’t rated.</p>'+
     '<p style="margin-top:10px">Every link carries its source. Confirmed links come from company announcements; reported links from press reporting; inferred links are reasoned from the evidence cited and are drawn dashed on the map.</p>'+
     '<p>Power links from data centers, fabs and memory plants to nearby plants are inferred from proximity: the largest plants within 120 km on WRI’s Global Power Plant Database. They show what the local grid looks like, not a signed contract, unless marked confirmed.</p>'+
     '<p>Pins marked “location approximate” stand in for sites that aren’t public. Deals current as of late November 2026.</p></div>'+aboutHTML();
@@ -254,7 +258,7 @@ function renderNode(id){
   const out = OUT[id];
   const counts = {}; out.forEach(e=>counts[e.d]=(counts[e.d]||0)+1);
   const shown = out.filter(e=>!dimFilter||e.d===dimFilter)
-    .sort((a,b)=>DIM_ORDER.indexOf(a.d)-DIM_ORDER.indexOf(b.d) || 'cri'.indexOf(a.c)-'cri'.indexOf(b.c));
+    .sort((a,b)=>DIM_ORDER.indexOf(a.d)-DIM_ORDER.indexOf(b.d) || (a.w||4)-(b.w||4) || 'cri'.indexOf(a.c)-'cri'.indexOf(b.c));
   const r = reach[id];
   let h = '<div class="kind" style="--c:'+kc+'">'+esc(KIND[n.k][1])+'</div>'+
     '<div class="title">'+esc(n.n)+'</div>'+
@@ -268,7 +272,7 @@ function renderNode(id){
       '<button class="spoke" data-dim="" aria-pressed="'+(!dimFilter)+'" style="--c:var(--ink)">All <em>'+out.length+'</em></button>'+
       DIM_ORDER.filter(d=>counts[d]).map(d=>'<button class="spoke" data-dim="'+d+'" aria-pressed="'+(dimFilter===d)+'" style="--c:'+dimColor(d)+'"><span class="sw"></span>'+DIMS[d].label+' <em>'+counts[d]+'</em></button>').join('')+
       '</div><div class="rows">'+
-      shown.map(e=>{ const t=byId[e.t]; return '<div class="row" style="--c:'+dimColor(e.d)+'"><span class="bar"></span><button class="rmain" data-go="'+t.id+'"><span class="rn">'+esc(t.n)+'</span><span class="rp">'+esc(t.p)+(t.a?' (approx.)':'')+'</span>'+(e.note?'<span class="note">'+esc(e.note)+'</span>':'')+'</button><span class="conf '+e.c+'">'+CONF[e.c]+'</span>'+srcLinks(e.src)+'</div>'; }).join('')+
+      shown.map(e=>{ const t=byId[e.t]; return '<div class="row" style="--c:'+dimColor(e.d)+'"><span class="bar"></span><button class="rmain" data-go="'+t.id+'"><span class="rn">'+esc(t.n)+'</span><span class="rp">'+esc(t.p)+(t.a?' (approx.)':'')+'</span>'+(e.note?'<span class="note">'+esc(e.note)+'</span>':'')+'</button><span class="tags">'+impTag(e)+'<span class="conf '+e.c+'">'+CONF[e.c]+'</span></span>'+srcLinks(e.src)+'</div>'; }).join('')+
       '</div>';
   } else {
     h += '<div class="end">End of the line in this dataset. Try another branch from the journey above, or jump to something that depends on it below.</div>';
@@ -581,7 +585,7 @@ function fc(features){ return {type:'FeatureCollection',features}; }
 function spiderData(){
   const id=current(); if(!id) return fc([]);
   const a=byId[id].c;
-  return fc(OUT[id].filter(e=>!dimFilter||e.d===dimFilter).map(e=>({type:'Feature',properties:{col:dimColor(e.d),conf:e.c},geometry:{type:'LineString',coordinates:gc(a,byId[e.t].c)}})));
+  return fc(OUT[id].filter(e=>!dimFilter||e.d===dimFilter).map(e=>({type:'Feature',properties:{col:dimColor(e.d),conf:e.c,w:e.w},geometry:{type:'LineString',coordinates:gc(a,byId[e.t].c)}})));
 }
 function trailData(){
   const f=[]; for(let i=1;i<trail.length;i++) f.push({type:'Feature',properties:{},geometry:{type:'LineString',coordinates:gc(byId[trail[i-1]].c,byId[trail[i]].c)}});
@@ -648,8 +652,8 @@ function addOverlays(){
     'circle-opacity':0.55,'circle-stroke-width':1,'circle-stroke-color':css('--panel')}});
   map.addLayer({id:'trail-case',type:'line',source:'trail',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':css('--panel'),'line-width':6,'line-opacity':0.8}});
   map.addLayer({id:'trail',type:'line',source:'trail',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':css('--ink'),'line-width':2.6}});
-  map.addLayer({id:'spider-solid',type:'line',source:'spider',filter:['==',['get','conf'],'c'],layout:{'line-cap':'round'},paint:{'line-color':['get','col'],'line-width':2.2,'line-opacity':0.9}});
-  map.addLayer({id:'spider-dash',type:'line',source:'spider',filter:['!=',['get','conf'],'c'],paint:{'line-color':['get','col'],'line-width':2,'line-opacity':0.9,'line-dasharray':[1.5,1.5]}});
+  map.addLayer({id:'spider-solid',type:'line',source:'spider',filter:['==',['get','conf'],'c'],layout:{'line-cap':'round'},paint:{'line-color':['get','col'],'line-width':['match',['get','w'],1,3.6,3,1.2,2],'line-opacity':0.9}});
+  map.addLayer({id:'spider-dash',type:'line',source:'spider',filter:['!=',['get','conf'],'c'],paint:{'line-color':['get','col'],'line-width':['match',['get','w'],1,3.6,3,1.2,2],'line-opacity':0.9,'line-dasharray':[1.5,1.5]}});
   applyFuelFilter();
 
   map.on('click','plants',ev=>{
