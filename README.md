@@ -36,7 +36,12 @@ The address bar tracks the journey, so any view can be shared or bookmarked:
 Tours use `#/tour/<id>/<stop>`, e.g. `#/tour/two-stacks/5`.
 
 ## Stock tickers
-`data/tickers.js` maps node ids to stock listings (`co` company, `rel` own/parent/operator/part, `l` = [symbol, exchange] in Google Finance codes, optional `st: 'proposed'` for an announced IPO that isn't trading yet). Tickers show in each stop's details, link to Google Finance, and are searchable. Ids not yet in the map are ignored, so listings for upcoming nodes can be added early.
+`data/tickers.js` maps node ids to stock listings (`co` company, `rel` own/parent/operator/part, `l` = [symbol, exchange] in Google Finance codes, optional `note` and `src` for the ownership, optional `st: 'proposed'` for an announced IPO that isn't trading yet). Tickers show in each stop's details, link to Google Finance, and are searchable. Ids not yet in the map are ignored, so listings for upcoming nodes can be added early.
+
+For stops with no listing of their own, the same file holds:
+- `OWNERS`: the owner when it isn't listed (state, public power, co-op, private), with a note and source.
+- `EXPOSURE`: listed companies with a disclosed stake (`rel: 'investor'`) or a listed operator, each with a short `why` and a source. US listings come first; a home-exchange listing is used only when there is no US one.
+- `FUNDS` / `fundFor()`: a sector ETF shown for plants and fuel sites with no listed owner (nuclear → NLR, uranium mining → URA, hydro/wind/solar → ICLN, other US plants → XLU, other non-US plants → JXI). The panel says the fund holds the sector, not the site.
 
 ## Feedback
 The site's Feedback links open a pre-filled GitHub issue on this repo, including the page link and the stop the reader was looking at.
