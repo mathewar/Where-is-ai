@@ -17,6 +17,7 @@ Local preview: `npx serve .` (open via a server, not file://, so everything load
 - `data/graph.js` – labs, sites, supply links and their sources (`SRC`, `NODES`, `EDGES`, `LABS`).
   - Nodes: `{id, n: name, p: place, c: [lon, lat], k: kind, d: description, a: approximate}`
   - Edges: `[from, to, dimension, confidence, note, [sourceIds]]`, confidence `c` confirmed / `r` reported / `i` inferred
+  - Optional 7th field: importance to the buyer (`from`): `1` core (main or anchor supplier), `2` significant (a real share, not the main one), `3` minor (small, past or peripheral). Shown as a tag on each supply line and as line thickness on the map. Proximity power links are left unrated.
   - Every edge cites at least one entry in `SRC`. Power links from facilities to nearby plants (ids starting `pp_`) are inferred from proximity (largest plants within 120 km in WRI's database) and cite each plant's record.
 - `data/tours.js` – guided tours (“Start a tour” on the landing panel). Each stop has `at` (the node in focus), `path` (a chain of real links, drawn on the map, whose notes and sources are shown) and `text`. `{{labs}}` and `{{reach:id}}` are filled from the live graph. A tour whose nodes or links disappear from the graph is skipped rather than shown broken.
 - `scripts/check-data.js` – run `node scripts/check-data.js` before committing data. It checks the graph (endpoints, sources, duplicate ids, 7-step lab chains) and the tours (every path link exists, and every number in a stop’s text appears in the notes, descriptions or source titles along its path).

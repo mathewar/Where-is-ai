@@ -93,6 +93,10 @@ h2{font-size:13px;font-weight:700;color:var(--muted);margin:22px 0 8px;letter-sp
 .conf.c{background:var(--ink);color:var(--panel)}
 .conf.r{border:1.5px solid var(--ink)}
 .conf.i{border:1.5px dashed var(--muted);color:var(--muted)}
+.tags{display:flex;flex-direction:column;align-items:flex-end;gap:4px;align-self:start}
+.imp{font-size:11px;font-weight:600;color:var(--muted);white-space:nowrap;display:inline-flex;align-items:center;gap:5px}
+.imp::before{content:"";width:18px;height:4px;border-radius:2px;background:linear-gradient(90deg,var(--ink) var(--f),var(--rule) var(--f))}
+.imp.w1{color:var(--ink);--f:100%}.imp.w2{--f:62%}.imp.w3{--f:28%}
 
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chip{font-size:12.5px;padding:4px 10px;border-radius:999px;background:var(--panel2)}
