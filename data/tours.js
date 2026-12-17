@@ -26,7 +26,7 @@ const TOURS = [
     {at:'xai', path:['xai'], text:'Grok is built by the AI arm of SpaceX, which absorbed xAI in February 2026. It trains on its own clusters in Memphis.'},
     {at:'colossus2', path:['xai','colossus2'], text:'The training cluster is Colossus 2, a gigawatt-scale build of Nvidia GB200 racks near the Mississippi state line.'},
     {at:'southaven_gas', path:['colossus2','southaven_gas'], text:'Its power comes from gas turbines across the line in Southaven: mobile units now, with a permanent 1.2 GW plant under construction.'},
-    {at:'nvidia', path:['colossus2','nvidia'], text:'The chips arrive as Nvidia GB200 NVL72 racks, each wiring 72 GPUs together.'},
+    {at:'nvidia', path:['colossus2','nvidia'], text:'Nvidia supplies the silicon: about 110k GB200s at first, then a second cluster of about 110k GB300s.'},
     {at:'skhynix', path:['nvidia','skhynix'], text:'The high-bandwidth memory on those GPUs comes mostly from SK hynix in Korea, Nvidia’s largest HBM supplier.'},
     {at:'tsmc_tainan', path:['nvidia','tsmc_tainan'], text:'The Blackwell silicon itself is made at TSMC’s Fab 18, a gigafab in Tainan, Taiwan.'},
     {at:'asml', path:['tsmc_tainan','asml'], text:'Those leading-edge lines depend on EUV lithography, and only one company makes EUV machines: ASML.'},
