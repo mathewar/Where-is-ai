@@ -280,3 +280,21 @@ body.touring .cap-bar button.cur b{width:0}
 .cap-gloss b{color:#fff;font-weight:700;margin-right:4px}
 @media (max-width:760px){ .cap-gloss{font-size:13px} .cap-begin{font-size:15px;padding:12px 22px} }
 .about-h3{font-size:13px;font-weight:700;margin:14px 0 6px}
+
+/* ---------- 3D sites at close zoom ---------- */
+body.z3d .mk .d{display:none}
+body.z3d .mk.tgt .l{opacity:.75}
+.mk.port3d{flex-direction:column}
+.mk.port3d .l{display:flex;align-items:center;gap:6px;border-left:3px solid var(--c);font-size:12px;padding:3px 8px}
+.mk.port3d .l i{font-style:normal;color:var(--c);font-weight:800}
+.mk.port3d .l em{font-style:normal;color:var(--muted);font-weight:600;margin-left:2px}
+.mk.port3d:hover .l,.mk.port3d:focus-visible .l{background:var(--ink);color:var(--panel)}
+.mk.port3d:hover .l em{color:inherit}
+.mk.port3d.back .l{border-left-color:var(--ink);font-weight:600}
+.mk.port3d.note{cursor:default}
+.mk.port3d.note .l{border-left-color:var(--muted);color:var(--muted);font-weight:600;font-size:11px}
+body:not(.z3d) .mk.port3d{display:none}
+.s3pop .maplibregl-popup-content{padding:7px 10px}
+.s3pop .pp span{display:block;color:var(--muted);font-size:11px;margin-top:2px}
+.site3dbtn{margin-top:8px;border-style:solid}
+.mk.port3d .l.hide{display:none}
