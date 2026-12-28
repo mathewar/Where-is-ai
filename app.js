@@ -91,12 +91,12 @@ const body = document.getElementById('body');
 function current(){ return trail.length ? trail[trail.length-1] : null; }
 function go(id){ if(tour){ leaveTour(); trail=[]; } if(current()!==id){ const i=trail.indexOf(id); if(i>=0) trail=trail.slice(0,i+1); else trail.push(id);} dimFilter=null; expand(); render(true); }
 function jump(i){ trail=trail.slice(0,i+1); dimFilter=null; render(true); }
-function home(){ trail=[]; dimFilter=null; render(true); }
+function home(){ trail=[]; dimFilter=null; view3d=false; render(true); }
 function setDim(d){ dimFilter = dimFilter===d ? null : d; render(true); }
 function leaveTour(){ clearTimeout(capTimer); capSeq++; playing=false; tour=null; }
 function startTour(id){
   const t = getTour(id || pickTour()); if(!t) return;
-  clearTimeout(capTimer); tour = {t, i:-1}; trail=[]; dimFilter=null; lastTour = t.id; playing = !reduceMotion;
+  clearTimeout(capTimer); tour = {t, i:-1}; trail=[]; dimFilter=null; view3d=false; lastTour = t.id; playing = !reduceMotion;
   try{ localStorage.setItem('sl-last-tour', t.id); }catch(e){}
   render(true);
 }
@@ -262,6 +262,7 @@ function renderNode(id){
     '<p class="desc">'+esc(n.d)+'</p>'+tickerHTML(id);
   const chain=LONG[id];
   if(chain.length>2) h += '<button class="chainbtn" data-chain="'+id+'">Follow the deepest chain from here <em>'+(chain.length-1)+' steps</em></button>';
+  h += '<button class="chainbtn site3dbtn" data-3d="'+id+'">'+(view3d?'Back to the map view':'Walk the site in 3D')+' <em>'+(view3d?'zoom out':(n.a?'generic model':'click a link to travel'))+'</em></button>';
   if(n.k!=='lab') h += '<div class="shared">'+labDots(id)+'<span>'+(r.size? 'In the supply chain of '+r.size+' of '+LABS.length+' labs' : 'Not reached by any lab in this dataset')+'</span></div>';
   if(out.length){
     h += '<h2>Supply lines from here</h2><div class="spokes" role="group" aria-label="Filter by dimension">'+
@@ -434,7 +435,7 @@ function playStep(move){
   setLineOpacity(0, 0); drawMap();
   if(!move){ lastFlight=0; setTimeout(()=>{ show(); land(); }, had ? 260 : 0); return; }
   const cam = tourCamera(); lastFlight = cam.duration/1000;
-  map.flyTo({center:cam.center, zoom:cam.zoom, padding:cam.padding, duration:cam.duration, essential:true});
+  map.flyTo({center:cam.center, zoom:cam.zoom, padding:cam.padding, duration:cam.duration, essential:true, pitch:0, bearing:0});
   setTimeout(show, Math.max(had ? 260 : 0, cam.duration - 650));   // narration starts as the camera settles
   let done=false; const fin=()=>{ if(done) return; done=true; land(); };
   setTimeout(()=>{ if(map.isMoving()) map.once('moveend', fin); else fin(); }, 30);
@@ -567,8 +568,9 @@ document.addEventListener('click', ev => {
     else if(tour){ tourTo(tb.hasAttribute('data-tourstep') ? tour.i + (+tb.getAttribute('data-tourstep')) : +tb.getAttribute('data-tourgo')); }
     return;
   }
-  const t = ev.target.closest('[data-go],[data-jump],[data-home],[data-dim],[data-chain]');
+  const t = ev.target.closest('[data-go],[data-jump],[data-home],[data-dim],[data-chain],[data-3d]');
   if(!t) return;
+  if(t.hasAttribute('data-3d')){ view3d=!view3d; if(!view3d && mapReady) map.easeTo({pitch:0,bearing:0,duration:0}); render(true); return; }
   if(t.hasAttribute('data-chain')){ const c=LONG[t.getAttribute('data-chain')]; trail=trail.slice(0,trail.indexOf(c[0])+1||undefined); if(!trail.length||trail[trail.length-1]!==c[0]) trail.push(c[0]); c.slice(1).forEach(x=>trail.push(x)); dimFilter=null; render(true); return; }
   if(t.hasAttribute('data-go')) go(t.getAttribute('data-go'));
   else if(t.hasAttribute('data-jump')) jump(+t.getAttribute('data-jump'));
@@ -651,6 +653,7 @@ function addOverlays(){
   map.addLayer({id:'spider-solid',type:'line',source:'spider',filter:['==',['get','conf'],'c'],layout:{'line-cap':'round'},paint:{'line-color':['get','col'],'line-width':2.2,'line-opacity':0.9}});
   map.addLayer({id:'spider-dash',type:'line',source:'spider',filter:['!=',['get','conf'],'c'],paint:{'line-color':['get','col'],'line-width':2,'line-opacity':0.9,'line-dasharray':[1.5,1.5]}});
   applyFuelFilter();
+  addSites3D();
 
   map.on('click','plants',ev=>{
     const p=ev.features[0].properties;
@@ -661,6 +664,95 @@ function addOverlays(){
   map.on('click','nodes',ev=>{ const f=ev.features[0]; if(f) go(f.properties.id); });
   ['plants','nodes'].forEach(l=>{ map.on('mouseenter',l,()=>map.getCanvas().style.cursor='pointer'); map.on('mouseleave',l,()=>map.getCanvas().style.cursor=''); });
   map.on('moveend',declutter);
+}
+
+// ---------- 3D sites at close zoom (site3d.js): models, and ports that are the physical end of each link ----------
+const Z3D = 12.3, Z3D_OUT = 10.5;
+let S3 = null, view3d = false, hoverPop = null;
+const hex2 = h => { h=h.replace('#',''); if(h.length===3) h=h.split('').map(c=>c+c).join(''); return [0,2,4].map(i=>parseInt(h.slice(i,i+2),16)); };
+const mixHex = (a,b,t) => { const A=hex2(a), B=hex2(b); return '#'+A.map((v,i)=>Math.round(v+(B[i]-v)*t).toString(16).padStart(2,'0')).join(''); };
+function siteTone(n, t){
+  const dark = matchMedia('(prefers-color-scheme: dark)').matches, base = css('--panel'), kc = kindColor(n);
+  if(t==='r') return mixHex(kc, dark?'#4a5a68':'#9aa6b0', 0.7);
+  if(t==='d') return dark ? '#3c4a57' : '#58626b';
+  if(t==='w') return dark ? '#c9d3db' : '#eef2f5';
+  return mixHex(kc, base, dark ? 0.4 : 0.72);
+}
+function build3D(){ return window.SITE3D ? SITE3D.build({nodes:NODES, out:OUT, color:dimColor, tone:siteTone}) : null; }
+function addSites3D(){
+  S3 = build3D(); if(!S3) return;
+  const fade = ['interpolate',['linear'],['zoom'],Z3D-0.5,0,Z3D+0.6,1];
+  map.addSource('s3pads',{type:'geojson',data:S3.pads});
+  map.addSource('s3solids',{type:'geojson',data:S3.solids});
+  map.addSource('s3lines',{type:'geojson',data:S3.lines});
+  map.addSource('s3ports',{type:'geojson',data:S3.ports});
+  const before = 'trail-case';
+  map.addLayer({id:'s3pad',type:'fill',source:'s3pads',minzoom:Z3D-0.6,paint:{'fill-color':css('--panel2'),'fill-opacity':['interpolate',['linear'],['zoom'],Z3D-0.5,0,Z3D+0.6,['case',['get','ap'],0.55,0.9]]}},before);
+  map.addLayer({id:'s3pad-edge',type:'line',source:'s3pads',minzoom:Z3D-0.6,paint:{'line-color':css('--line'),'line-width':1.2,'line-opacity':fade,'line-dasharray':[3,2]}},before);
+  map.addLayer({id:'s3road',type:'line',source:'s3lines',minzoom:Z3D-0.6,filter:['==',['get','kind'],'road'],paint:{'line-color':css('--line'),'line-width':['interpolate',['linear'],['zoom'],12,1,16,5],'line-opacity':fade}},before);
+  map.addLayer({id:'s3link',type:'line',source:'s3lines',minzoom:Z3D-0.6,filter:['==',['get','kind'],'link'],layout:{'line-cap':'round'},paint:{'line-color':['get','col'],'line-width':['interpolate',['linear'],['zoom'],12,1.5,16,6],'line-opacity':fade}},before);
+  map.addLayer({id:'s3fiber',type:'line',source:'s3lines',minzoom:Z3D-0.6,filter:['==',['get','kind'],'fiber'],paint:{'line-color':['get','col'],'line-width':['interpolate',['linear'],['zoom'],12,1.2,16,4],'line-opacity':fade,'line-dasharray':[1,1.2]}},before);
+  const ext = (id, src, filter, op) => map.addLayer(Object.assign(filter?{filter}:{}, {id, type:'fill-extrusion', source:src, minzoom:Z3D-0.6, paint:{
+    'fill-extrusion-color':['get','col'], 'fill-extrusion-height':['get','h'], 'fill-extrusion-base':['get','base'],
+    'fill-extrusion-opacity':['interpolate',['linear'],['zoom'],Z3D-0.5,0,Z3D+0.6,op], 'fill-extrusion-vertical-gradient':true}}));
+  ext('s3solid','s3solids',['!',['get','ap']],0.95);
+  ext('s3solid-ap','s3solids',['get','ap'],0.6);
+  ext('s3port','s3ports',null,1);
+  // at site scale the ports carry the links, so the long arcs and dots step aside
+  ['nodes','spider-solid','spider-dash','trail','trail-case'].forEach(l=>map.setLayerZoomRange(l,0,Z3D+0.4));
+  map.on('click','s3port',ev=>{ const f=ev.features[0]; if(f) go3d(f.properties.to); });
+  map.on('click','s3solid',ev=>{ const f=ev.features[0]; if(f && f.properties.id!==current()) go3d(f.properties.id); });
+  map.on('click','s3solid-ap',ev=>{ const f=ev.features[0]; if(f && f.properties.id!==current()) go3d(f.properties.id); });
+  hoverPop = new lib.Popup({closeButton:false,closeOnClick:false,offset:10,className:'s3pop'});
+  map.on('mousemove','s3port',ev=>{ const p=ev.features[0].properties, t=byId[p.to];
+    map.getCanvas().style.cursor='pointer';
+    hoverPop.setLngLat(ev.lngLat).setHTML('<div class="pp"><b>'+esc(DIMS[p.d].label)+' → '+esc(t.n)+'</b><span>'+esc(CONF[p.c])+' · click to travel there</span></div>').addTo(map); });
+  map.on('mouseleave','s3port',()=>{ map.getCanvas().style.cursor=''; hoverPop.remove(); });
+  ['s3solid','s3solid-ap'].forEach(l=>{ map.on('mouseenter',l,()=>map.getCanvas().style.cursor='pointer'); map.on('mouseleave',l,()=>map.getCanvas().style.cursor=''); });
+  const zcls = () => document.body.classList.toggle('z3d', map.getZoom()>=Z3D);
+  map.on('zoom', zcls); zcls();
+  map.on('zoomend',()=>{ if(view3d && map.getZoom()<Z3D_OUT && !map.isMoving()){ view3d=false; map.easeTo({pitch:0,bearing:0,duration:reduceMotion?0:700}); } });
+}
+function refresh3D(){ if(!S3 || !mapReady) return; S3=build3D(); map.getSource('s3solids').setData(S3.solids); map.getSource('s3ports').setData(S3.ports); }
+function go3d(id){ view3d=true; if(hoverPop) hoverPop.remove(); go(id); }
+window.__nav.go3d = go3d;
+// labels on the current site's ports, readable at close zoom; click one to travel along that link
+function draw3DLabels(){
+  if(!S3) return;
+  const id=current(); if(!id) return;
+  const ico={energy:'⚡',compute:'▤',data:'≋',chips:'▣',memory:'▥',fab:'◈',tools:'⌖',materials:'◆'};
+  S3.labels.filter(l=>l.id===id && (!dimFilter||l.d===dimFilter)).forEach((l,i)=>{
+    const t=byId[l.to], el=document.createElement('button');
+    el.className='mk port3d'; el.style.setProperty('--c',dimColor(l.d));
+    el.setAttribute('aria-label','Travel to '+t.n);
+    el.innerHTML='<span class="l"><i>'+ico[l.d]+'</i>'+esc(t.n)+'<em>'+(l.km<1?'next door':l.km.toLocaleString()+' km')+' →</em></span>';
+    el.addEventListener('click',ev=>{ ev.stopPropagation(); go3d(l.to); });
+    const m=new lib.Marker({element:el,anchor:'bottom'}).setLngLat(l.at).addTo(map); m._order=200+i; markers.push(m);
+  });
+  const prev=trail[trail.length-2];
+  if(prev && byId[prev]){
+    const c=S3.centre[id], b=SITE3D.bearing(c, S3.centre[prev]||byId[prev].c)*Math.PI/180, d=(S3.size[id]||300)+180;
+    const at=[c[0]+d*Math.sin(b)/(111320*Math.cos(c[1]*Math.PI/180)), c[1]+d*Math.cos(b)/110540];
+    const el=document.createElement('button'); el.className='mk port3d back';
+    el.innerHTML='<span class="l">← Back to '+esc(byId[prev].n)+'</span>';
+    el.addEventListener('click',ev=>{ ev.stopPropagation(); view3d=true; jump(trail.length-2); });
+    const m=new lib.Marker({element:el,anchor:'bottom'}).setLngLat(at).addTo(map); m._order=190; markers.push(m);
+  }
+  if(byId[id].a){
+    const el=document.createElement('div'); el.className='mk port3d note';
+    el.innerHTML='<span class="l">Location approximate · generic model</span>';
+    const m=new lib.Marker({element:el,anchor:'top',offset:[0,40]}).setLngLat(S3.centre[id]).addTo(map); m._order=180; markers.push(m);
+  }
+}
+function fly3D(id){
+  const c=S3.centre[id], prev=trail[trail.length-2];
+  const brg = prev && byId[prev] ? SITE3D.bearing(S3.centre[prev]||byId[prev].c, c) : map.getBearing();
+  const far = KM(c,[map.getCenter().lng,map.getCenter().lat]);
+  // frame the whole site pad, ports included, in the space the panel leaves free
+  const pad=padding(), availW=Math.max(260, innerWidth-pad.left-pad.right);
+  const z=Math.max(14.4, Math.min(17, Math.log2(78271.5*Math.cos(c[1]*Math.PI/180)*availW*0.55/((S3.size[id]||400)*2))));
+  map.flyTo({center:c, zoom:z, pitch:58, bearing:brg, padding:pad, essential:true,
+    duration: reduceMotion ? 0 : Math.round(Math.min(6000, 1400 + 900*Math.log2(1+far/50))), curve:1.6});
 }
 
 function applyFuelFilter(){
@@ -706,6 +798,7 @@ function drawMap(){
     const cur=byId[id]; makeMarker(cur,'cur',kindColor(cur),cur.n,0); shown.add(id);
     trail.slice(0,-1).forEach((t,i)=>{ if(shown.has(t))return; shown.add(t); makeMarker(byId[t],'past',css('--ink'),(i+1)+'. '+byId[t].n,1+i); });
     OUT[id].filter(e=>!dimFilter||e.d===dimFilter).forEach((e,i)=>{ if(shown.has(e.t))return; shown.add(e.t); makeMarker(byId[e.t],'tgt',dimColor(e.d),byId[e.t].n,50+i); });
+    draw3DLabels();
   }
   setTimeout(declutter,0);
 }
@@ -715,9 +808,8 @@ function declutter(){
   const placed=[];
   [...markers].sort((a,b)=>a._order-b._order).forEach(m=>{
     const el=m.getElement(), lab=el.querySelector('.l'); lab.classList.remove('hide');
-    const p=map.project(m.getLngLat());
-    const w=lab.offsetWidth||lab.textContent.length*7+14, h=20;
-    const box={x:p.x+6,y:p.y-h/2,w:w+14,h};
+    const r=lab.getBoundingClientRect();
+    const box = r.width ? {x:r.left-3,y:r.top-2,w:r.width+6,h:r.height+4} : (()=>{ const p=map.project(m.getLngLat()); return {x:p.x+6,y:p.y-10,w:lab.textContent.length*7+28,h:20}; })();
     const hit=placed.some(b=>box.x<b.x+b.w&&box.x+box.w>b.x&&box.y<b.y+b.h&&box.y+box.h>b.y);
     if(hit && !el.classList.contains('cur')) lab.classList.add('hide'); else placed.push(box);
   });
@@ -731,9 +823,10 @@ function padding(){
 }
 function fitView(){
   if(!map) return;
-  const id=tour ? null : current(); const pad=padding(); const opt={padding:pad,duration:reduceMotion?0:(tour?2200:1600),essential:true};
+  const id=tour ? null : current(); const pad=padding(); const opt={padding:pad,duration:reduceMotion?0:(tour?2200:1600),essential:true,pitch:0,bearing:0};
+  if(view3d && id && S3 && mapReady){ fly3D(id); return; }
   let pts, ref;
-  if(tour && mapReady){ const cam=tourCamera(); map.flyTo({center:cam.center, zoom:cam.zoom, padding:cam.padding, duration:cam.duration, essential:true}); return; }
+  if(tour && mapReady){ const cam=tourCamera(); map.flyTo({center:cam.center, zoom:cam.zoom, padding:cam.padding, duration:cam.duration, essential:true, pitch:0, bearing:0}); return; }
   if(tour){
     const t=tour.t, s=tour.i>=0 ? t.stops[tour.i] : null;
     const ids = s ? s.path : [...new Set(t.stops.flatMap(x=>x.path))];
@@ -768,6 +861,7 @@ function refreshTheme(){
   map.setPaintProperty('trail-case','line-color',css('--panel'));
   map.setPaintProperty('nodes','circle-stroke-color',css('--panel'));
   map.getSource('nodes').setData(allNodesData());
+  if(map.getLayer('s3pad')){ map.setPaintProperty('s3pad','fill-color',css('--panel2')); ['s3pad-edge','s3road'].forEach(l=>map.setPaintProperty(l,'line-color',css('--line'))); refresh3D(); }
   drawMap();
 }
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{ render(false); refreshTheme(); });
